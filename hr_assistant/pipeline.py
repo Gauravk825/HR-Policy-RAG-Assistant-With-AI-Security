@@ -28,9 +28,9 @@ def _bootstrap_collection(collection_name: str, ingest_fn) -> None:
     if collection_exists(collection_name):
         return
     logger.info("Collection '%s' not found — running first-time ingestion.", collection_name)
-    from hr_assistant.ingestion import upload_corpus_to_gcs
+    from hr_assistant.ingestion import copy_corpus_to_storage
 
-    upload_corpus_to_gcs()
+    copy_corpus_to_storage()
     ingest_fn()
 
 

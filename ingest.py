@@ -1,6 +1,6 @@
 """16 · ingest.py — entry point: run the data ingestion pipeline (09).
 
-    local data/ files  ->  GCS raw/  ->  GCS processed/  ->  Qdrant
+    data/ files  ->  storage/raw/  ->  storage/processed/  ->  Qdrant
 
 Idempotent: a Qdrant collection that already has data is left alone.
 
@@ -8,7 +8,7 @@ Idempotent: a Qdrant collection that already has data is left alone.
   python ingest.py --force         # rebuild both collections from scratch
   python ingest.py --hr-only       # only the clean HR collection
   python ingest.py --noisy-only    # only the mixed HR + noise collection
-  python ingest.py --no-upload     # skip pushing local data/ to GCS
+  python ingest.py --no-upload     # skip re-copying data/ into storage/raw/
 
 Run this once after filling in .env. main.py / app.py / evaluate.py assume
 it has already been run.
@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--force", action="store_true", help="rebuild collections even if they already exist")
     parser.add_argument("--hr-only", action="store_true", help="only ingest the clean HR collection")
     parser.add_argument("--noisy-only", action="store_true", help="only ingest the mixed HR + noise collection")
-    parser.add_argument("--no-upload", action="store_true", help="skip uploading local data/ to GCS")
+    parser.add_argument("--no-upload", action="store_true", help="skip re-copying data/ into storage/raw/")
     args = parser.parse_args()
 
     hr = not args.noisy_only

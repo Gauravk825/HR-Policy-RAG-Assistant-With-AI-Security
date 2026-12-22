@@ -13,23 +13,30 @@
 
 A RAG agent that answers HR-policy questions from real policy documents —
 retrieval, metadata plumbing, hybrid (dense + BM25) search, and Jina
-re-ranking for grounded, cited answers. The model is Vertex AI Gemini.
+re-ranking for grounded, cited answers. The default setup is **free and needs
+no Google Cloud project**: Gemini through a free Google AI Studio key, with
+Jina embeddings + reranker (free key; local models also supported), Supabase
+(Postgres + pgvector) as the vector store (Qdrant also supported) and local
+document storage.
 
 ## Quick start
 
 ```bash
-cp .env.example .env          # then fill in the values (see below)
+cp .env.example .env          # then put your GOOGLE_API_KEY in it
 pip install -r requirements.txt
-gcloud auth application-default login
 
-python ingest.py              # local data/ -> GCS -> Qdrant (run once)
+python ingest.py              # data/ -> storage/ -> local Qdrant (run once)
 python main.py                # CLI demo
 streamlit run app.py          # chat UI
 ```
 
-`.env` needs: `PROJECT_ID`, `LOCATION`, `GCS_BUCKET_NAME`, `JINA_API_KEY`,
-`QDRANT_URL`, `QDRANT_API_KEY`. `LANGSMITH_API_KEY` + `LANGSMITH_TRACING=true`
-are optional (request tracing).
+`.env` needs `GOOGLE_API_KEY` (free: https://aistudio.google.com/apikey),
+`JINA_API_KEY` (free: https://jina.ai) for embeddings + reranking, and
+`SUPABASE_DB_URL` (free project: https://supabase.com — see QUICK_START.md).
+No Jina key? Set `EMBEDDING_PROVIDER=local` and `RERANKER_PROVIDER=local`.
+Prefer Qdrant? Set `VECTOR_STORE=qdrant`. To use another model set
+`LLM_PROVIDER` to `openai`, `groq` or `ollama` — see `.env.example`.
+`LANGSMITH_API_KEY` + `LANGSMITH_TRACING=true` are optional.
 
 ## The code, in reading order
 
@@ -44,7 +51,7 @@ Every file is numbered in its docstring. `hr_assistant/`: **01** config ·
 
 | Command | What it does |
 |---|---|
-| `python ingest.py` | Ingest the corpus: local `data/` → GCS raw → GCS processed (pdf/docx/pptx parsed once) → Qdrant. Builds **both** collections. `--force` to rebuild, `--hr-only` / `--noisy-only` to limit scope. |
+| `python ingest.py` | Ingest the corpus: `data/` → `storage/raw` → `storage/processed` (pdf/docx/pptx parsed once) → Qdrant. Builds **both** collections. `--force` to rebuild, `--hr-only` / `--noisy-only` to limit scope. |
 | `python main.py` | CLI demo — a few questions through the agent. Bootstraps ingestion on first run if needed. |
 | `streamlit run app.py` | The chat UI. One conversation thread per browser session. |
 | `python -m hr_assistant.tracing` | Check that LangSmith tracing is wired up. |
@@ -57,8 +64,8 @@ question
   -> agent (LangChain create_agent + InMemorySaver memory)
        -> search_hr_policy tool
             -> Qdrant hybrid retrieve (wide: RERANK_CANDIDATE_K)
-            -> Jina reranker (narrow: TOP_K_RESULTS)  ->  cited chunks
-  -> Gemini writes the answer from those chunks  ->  answer + citation
+            -> cross-encoder reranker (narrow: TOP_K_RESULTS)  ->  cited chunks
+  -> the LLM writes the answer from those chunks  ->  answer + citation
 ```
 
 Ingestion is a **separate** step — `hr_assistant/ingestion.py` is the only
@@ -67,4 +74,5 @@ writer to Qdrant. Everything else connects to what it built.
 ## Documentation
 
 Read `docs/` in order — [01 Overview](docs/01-overview.md)–[08 The Agent](docs/08-the-agent.md)
-for this stage. [commands.md](commands.md) has every provisioning command.
+for this stage. The `docs/` and `commands/` pages still describe the original Google Cloud +
+Jina setup; the code now follows `.env.example`.

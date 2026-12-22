@@ -1,18 +1,17 @@
-"""05 · processor — parse raw binary formats to plain text, once.
+"""05 · processor — parse raw files to plain text, once.
 
-    raw/<prefix>/file.pdf|docx|pptx  --parse-->  processed/<prefix>/file.json
+    storage/raw/<zone>/file.pdf|docx|pptx|txt  --parse-->  storage/processed/<zone>/file.json
 
 Called by the ingestion pipeline (09) so PDFs/DOCX/PPTX are parsed a single
 time, not on every vector-store rebuild. document_loader.py (04) then reads
-the JSON back. .txt needs no parsing and is handled directly in (04).
+the JSON back. .txt needs no parsing and is just read.
 """
 
-import io
 import json
 import logging
+from pathlib import Path
 
 from docx import Document as DocxReader
-from google.cloud import storage
 from pptx import Presentation
 from pypdf import PdfReader
 
@@ -22,23 +21,27 @@ from hr_assistant.document_loader import extract_policy_category
 logger = logging.getLogger(__name__)
 
 _RAW_TO_PROCESSED = {
-    config.GCS_PREFIX: config.PROCESSED_HR_PREFIX,
-    config.NOISE_GCS_PREFIX: config.PROCESSED_NOISE_PREFIX,
+    config.RAW_HR_DIR: config.PROCESSED_HR_DIR,
+    config.RAW_NOISE_DIR: config.PROCESSED_NOISE_DIR,
 }
 
 
-def _parse_pdf(raw_bytes: bytes) -> str:
-    reader = PdfReader(io.BytesIO(raw_bytes))
+def _parse_pdf(path: Path) -> str:
+    reader = PdfReader(str(path))
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
-def _parse_docx(raw_bytes: bytes) -> str:
-    doc = DocxReader(io.BytesIO(raw_bytes))
-    return "\n".join(p.text for p in doc.paragraphs)
+def _parse_docx(path: Path) -> str:
+    doc = DocxReader(str(path))
+    lines = [p.text for p in doc.paragraphs]
+    for table in doc.tables:  # tables hold real content in policy documents
+        for row in table.rows:
+            lines.append(" | ".join(cell.text.strip() for cell in row.cells))
+    return "\n".join(lines)
 
 
-def _parse_pptx(raw_bytes: bytes) -> str:
-    prs = Presentation(io.BytesIO(raw_bytes))
+def _parse_pptx(path: Path) -> str:
+    prs = Presentation(str(path))
     lines = []
     for slide in prs.slides:
         if slide.shapes.title is not None:
@@ -46,54 +49,52 @@ def _parse_pptx(raw_bytes: bytes) -> str:
         for shape in slide.shapes:
             if shape.has_text_frame and shape != slide.shapes.title:
                 lines.append(shape.text_frame.text)
+            elif getattr(shape, "has_table", False) and shape.has_table:
+                for row in shape.table.rows:
+                    lines.append(" | ".join(cell.text.strip() for cell in row.cells))
     return "\n".join(lines)
 
 
-_PARSERS = {".pdf": _parse_pdf, ".docx": _parse_docx, ".pptx": _parse_pptx}
+def _parse_txt(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
-def parse_blob(blob) -> str:
-    """Download a blob and return its plain text, dispatching on extension.
-    .txt decodes directly; other formats go through the matching parser."""
-    ext = "." + blob.name.rsplit(".", 1)[-1].lower() if "." in blob.name else ""
-    if ext == ".txt":
-        return blob.download_as_text()
-    parser = _PARSERS.get(ext)
+_PARSERS = {".pdf": _parse_pdf, ".docx": _parse_docx, ".pptx": _parse_pptx, ".txt": _parse_txt}
+
+
+def parse_file(path: Path) -> str:
+    """Return a file's plain text, dispatching on extension."""
+    parser = _PARSERS.get(path.suffix.lower())
     if parser is None:
-        raise ValueError(f"No parser registered for file extension {ext!r} ({blob.name})")
-    return parser(blob.download_as_bytes())
+        raise ValueError(f"No parser registered for file extension {path.suffix!r} ({path.name})")
+    return parser(path)
 
 
-def process_raw_to_json(bucket_name: str = config.GCS_BUCKET_NAME) -> int:
+def process_raw_to_json() -> int:
     """Parse every raw file (any format) and write it as a processed JSON
-    record in GCS. Returns how many records were written.
+    record. Returns how many records were written.
 
-    The record holds exactly what load_processed_documents_from_gcs() reads
-    back: source, policy_category, text, raw_gcs_path.
+    The record holds exactly what load_processed_documents() reads back:
+    source, policy_category, text, raw_path.
     """
-    client = storage.Client(project=config.PROJECT_ID)
-    bucket = client.bucket(bucket_name)
-
     count = 0
-    for raw_prefix, processed_prefix in _RAW_TO_PROCESSED.items():
-        for blob in bucket.list_blobs(prefix=raw_prefix):
-            filename = blob.name.rsplit("/", 1)[-1]
-            if "." not in filename:
+    for raw_dir, processed_dir in _RAW_TO_PROCESSED.items():
+        if not raw_dir.is_dir():
+            continue
+        processed_dir.mkdir(parents=True, exist_ok=True)
+        for path in sorted(raw_dir.iterdir()):
+            if not path.is_file() or path.suffix.lower() not in _PARSERS:
                 continue
-            text = parse_blob(blob)
+            text = parse_file(path)
             record = {
-                "source": filename,
+                "source": path.name,
                 "policy_category": extract_policy_category(text),
                 "text": text,
-                "raw_gcs_path": f"gs://{bucket_name}/{blob.name}",
+                "raw_path": str(path),
             }
-
-            processed_name = filename.rsplit(".", 1)[0] + ".json"
-            processed_blob = bucket.blob(f"{processed_prefix}{processed_name}")
-            processed_blob.upload_from_string(
-                json.dumps(record, indent=2), content_type="application/json"
-            )
-            logger.info("  %s  ->  %s", blob.name, processed_blob.name)
+            out = processed_dir / f"{path.stem}.json"
+            out.write_text(json.dumps(record, indent=2), encoding="utf-8")
+            logger.info("  %s  ->  %s", path.name, out.relative_to(config.DATA_DIR))
             count += 1
 
     return count
