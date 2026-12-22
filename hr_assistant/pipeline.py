@@ -3,7 +3,7 @@ that drives it.
 
     question -> agent (search tool 11 + short-term memory) -> answer
 
-Ingestion (09) is separate — build_hr_assistant() connects to the Qdrant
+Ingestion (09) is separate — build_hr_assistant() connects to the Supabase
 collection it already built, and bootstraps it once only on a completely
 fresh setup.
 """
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _bootstrap_collection(collection_name: str, ingest_fn) -> None:
-    """First-run convenience: if the Qdrant collection isn't there yet,
+    """First-run convenience: if the Supabase collection isn't there yet,
     upload the corpus and ingest once. After that this is a no-op and
     startup is just a connect."""
     if collection_exists(collection_name):
@@ -46,14 +46,14 @@ def build_hr_assistant(checkpointer=None):
     from hr_assistant.ingestion import ingest_hr_policies
 
     config.check_api_keys()
-    _bootstrap_collection(config.QDRANT_COLLECTION_NAME, ingest_hr_policies)
+    _bootstrap_collection(config.COLLECTION_NAME, ingest_hr_policies)
 
     if checkpointer is None:
         checkpointer = InMemorySaver()
     elif checkpointer is False:
         checkpointer = None
 
-    vector_store = load_vector_store(config.QDRANT_COLLECTION_NAME)
+    vector_store = load_vector_store(config.COLLECTION_NAME)
     return create_hr_agent(get_llm(), [create_search_tool(vector_store)], checkpointer=checkpointer)
 
 

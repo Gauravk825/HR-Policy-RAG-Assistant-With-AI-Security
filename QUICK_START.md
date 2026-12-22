@@ -62,10 +62,6 @@ LLM_PROVIDER=groq     # + GROQ_API_KEY=...     (pip install langchain-groq)
 LLM_PROVIDER=ollama   # local, no key          (pip install langchain-ollama)
 ```
 
-## Using Qdrant instead of Supabase
-Set `VECTOR_STORE=qdrant` and `pip install langchain-qdrant qdrant-client
-fastembed`. Details are in `.env.example`.
-
 ## Troubleshooting
 - **"Missing required .env values"** — a key is empty or still the
   `your-...-here` placeholder.

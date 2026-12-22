@@ -12,12 +12,11 @@
 > | `deployment` | Docker, Cloud Run, Google OAuth |
 
 A RAG agent that answers HR-policy questions from real policy documents —
-retrieval, metadata plumbing, hybrid (dense + BM25) search, and Jina
+retrieval, metadata plumbing, hybrid (vector + keyword) search, and Jina
 re-ranking for grounded, cited answers. The default setup is **free and needs
 no Google Cloud project**: Gemini through a free Google AI Studio key, with
 Jina embeddings + reranker (free key; local models also supported), Supabase
-(Postgres + pgvector) as the vector store (Qdrant also supported) and local
-document storage.
+(Postgres + pgvector) as the vector store and local document storage.
 
 ## Quick start
 
@@ -25,7 +24,7 @@ document storage.
 cp .env.example .env          # then put your GOOGLE_API_KEY in it
 pip install -r requirements.txt
 
-python ingest.py              # data/ -> storage/ -> local Qdrant (run once)
+python ingest.py              # data/ -> storage/ -> Supabase (run once)
 python main.py                # CLI demo
 streamlit run app.py          # chat UI
 ```
@@ -34,8 +33,7 @@ streamlit run app.py          # chat UI
 `JINA_API_KEY` (free: https://jina.ai) for embeddings + reranking, and
 `SUPABASE_DB_URL` (free project: https://supabase.com — see QUICK_START.md).
 No Jina key? Set `EMBEDDING_PROVIDER=local` and `RERANKER_PROVIDER=local`.
-Prefer Qdrant? Set `VECTOR_STORE=qdrant`. To use another model set
-`LLM_PROVIDER` to `openai`, `groq` or `ollama` — see `.env.example`.
+To use another model set `LLM_PROVIDER` to `openai`, `groq` or `ollama` — see `.env.example`.
 `LANGSMITH_API_KEY` + `LANGSMITH_TRACING=true` are optional.
 
 ## The code, in reading order
@@ -51,7 +49,7 @@ Every file is numbered in its docstring. `hr_assistant/`: **01** config ·
 
 | Command | What it does |
 |---|---|
-| `python ingest.py` | Ingest the corpus: `data/` → `storage/raw` → `storage/processed` (pdf/docx/pptx parsed once) → Qdrant. Builds **both** collections. `--force` to rebuild, `--hr-only` / `--noisy-only` to limit scope. |
+| `python ingest.py` | Ingest the corpus: `data/` → `storage/raw` → `storage/processed` (pdf/docx/pptx parsed once) → Supabase. Builds **both** collections. `--force` to rebuild, `--hr-only` / `--noisy-only` to limit scope. |
 | `python main.py` | CLI demo — a few questions through the agent. Bootstraps ingestion on first run if needed. |
 | `streamlit run app.py` | The chat UI. One conversation thread per browser session. |
 | `python -m hr_assistant.tracing` | Check that LangSmith tracing is wired up. |
@@ -63,13 +61,13 @@ Every file is numbered in its docstring. `hr_assistant/`: **01** config ·
 question
   -> agent (LangChain create_agent + InMemorySaver memory)
        -> search_hr_policy tool
-            -> Qdrant hybrid retrieve (wide: RERANK_CANDIDATE_K)
+            -> Supabase hybrid retrieve (wide: RERANK_CANDIDATE_K)
             -> cross-encoder reranker (narrow: TOP_K_RESULTS)  ->  cited chunks
   -> the LLM writes the answer from those chunks  ->  answer + citation
 ```
 
 Ingestion is a **separate** step — `hr_assistant/ingestion.py` is the only
-writer to Qdrant. Everything else connects to what it built.
+writer to Supabase. Everything else connects to what it built.
 
 ## Documentation
 

@@ -7,7 +7,7 @@ Free-tier setup — no Google Cloud project, no billing account:
   - LLM         : Gemini (Google AI Studio key) / OpenAI / Groq / Ollama
   - Embeddings  : Jina (default) / local fastembed model (no key) / OpenAI / Ollama
   - Reranker    : Jina (default) / local fastembed cross-encoder (no key) / none
-  - Vector store: Supabase pgvector (default) / Qdrant (local folder, Docker or Cloud)
+  - Vector store: Supabase (Postgres + pgvector)
   - Documents   : local disk (data/ -> storage/)
 
 Every name below is ALWAYS defined (None when unused), so other modules can
@@ -98,34 +98,15 @@ if RERANKER_PROVIDER not in _RERANKER_DEFAULT_MODELS:
     )
 RERANKER_MODEL_NAME = os.getenv("RERANKER_MODEL_NAME") or _RERANKER_DEFAULT_MODELS[RERANKER_PROVIDER]
 
-## VECTOR STORE — supabase (default) or qdrant
+## VECTOR STORE — Supabase (Postgres + pgvector)
 
-VECTOR_STORE = os.getenv("VECTOR_STORE", "supabase").lower()
-if VECTOR_STORE not in ("supabase", "qdrant"):
-    raise ValueError(f"Unknown VECTOR_STORE: {VECTOR_STORE!r}. Use: supabase, qdrant")
-
-# Supabase = Postgres + pgvector. Use the POOLER connection string
+# Use the POOLER connection string
 # (Project Settings -> Database -> Connection string -> "Session pooler").
 SUPABASE_DB_URL = os.getenv("SUPABASE_DB_URL")
 
-# The collection names below are used by both backends (for Supabase each
-# becomes a table called chunks_<name>).
-
-## QDRANT (only when VECTOR_STORE=qdrant)
-#
-#  QDRANT_URL empty  -> local mode: Qdrant runs inside this process and saves
-#                       to QDRANT_PATH. Nothing to install. Only ONE process
-#                       can open the folder at a time (stop the app before
-#                       re-running ingest.py).
-#  QDRANT_URL set    -> a Qdrant server: Docker (http://localhost:6333) or
-#                       Qdrant Cloud (add QDRANT_API_KEY).
-
-QDRANT_URL = os.getenv("QDRANT_URL") or None
-QDRANT_API_KEY = os.getenv("QDRANT_API_KEY") or None
-QDRANT_PATH = _path("QDRANT_PATH", "qdrant_storage")
-
-QDRANT_COLLECTION_NAME = os.getenv("QDRANT_COLLECTION_NAME", "hr_policies")
-QDRANT_NOISY_COLLECTION_NAME = os.getenv("QDRANT_NOISY_COLLECTION_NAME", "hr_policies_noisy_demo")
+# Each collection is one Supabase table, named chunks_<collection name>.
+COLLECTION_NAME = os.getenv("COLLECTION_NAME", "hr_policies")  # HR policies only — the app uses this
+NOISY_COLLECTION_NAME = os.getenv("NOISY_COLLECTION_NAME", "hr_policies_noisy_demo")  # HR + unrelated docs
 
 ## CHUNK / TEXT SPLITTING
 
@@ -177,11 +158,8 @@ def check_api_keys() -> None:
     if "jina" in (EMBEDDING_PROVIDER, RERANKER_PROVIDER) and _is_missing(JINA_API_KEY):
         missing.append("JINA_API_KEY (EMBEDDING_PROVIDER or RERANKER_PROVIDER is jina)")
 
-    if VECTOR_STORE == "supabase" and _is_missing(SUPABASE_DB_URL):
-        missing.append("SUPABASE_DB_URL (VECTOR_STORE=supabase)")
-
-    if VECTOR_STORE == "qdrant" and QDRANT_URL and QDRANT_URL.startswith("https") and _is_missing(QDRANT_API_KEY):
-        missing.append("QDRANT_API_KEY (QDRANT_URL points at Qdrant Cloud)")
+    if _is_missing(SUPABASE_DB_URL):
+        missing.append("SUPABASE_DB_URL")
 
     if missing:
         raise ValueError(

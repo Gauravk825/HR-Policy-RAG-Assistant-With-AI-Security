@@ -17,15 +17,11 @@ langchain-google-genai      # gemini  (Google AI Studio key — free tier)
 # langchain-groq            # groq
 # langchain-ollama          # ollama  (also for EMBEDDING_PROVIDER=ollama)
 
-# vector store — Supabase (Postgres + pgvector), the default (VECTOR_STORE=supabase)
+# vector store — Supabase (Postgres + pgvector)
 psycopg[binary]>=3.1
 
-# Qdrant — only if VECTOR_STORE=qdrant
-# langchain-qdrant
-# qdrant-client
-
-# fastembed — only for the local embeddings / reranker (no PyTorch needed),
-# and for Qdrant's BM25. Not needed with Jina + Supabase.
+# fastembed — only for the local embeddings / reranker
+# (EMBEDDING_PROVIDER=local / RERANKER_PROVIDER=local). Not needed with Jina.
 # fastembed>=0.5
 
 # document parsing (pdf/docx/pptx)

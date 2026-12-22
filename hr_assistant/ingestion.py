@@ -1,12 +1,12 @@
-"""09 · ingestion — the one place documents get loaded into Qdrant.
+"""09 · ingestion — the one place documents get loaded into Supabase.
 Orchestrates steps 04–08.
 
     data/ files (in the repo)
         -> storage/raw/hr-policies/   +  storage/raw/other-data/    (copy)
         -> storage/processed/...      (pdf/docx/pptx parsed to JSON, once — 05)
-        -> chunk (06) -> embed (07) -> Qdrant collections (08)
+        -> chunk (06) -> embed (07) -> Supabase collections (08)
 
-Idempotent by default: a Qdrant collection that already has points in it is
+Idempotent by default: a collection that already has rows in it is
 left alone. Pass force=True to rebuild it from scratch. `ingest.py` (16) is
 the runnable entry point; the app never ingests — it connects to what this
 built.
@@ -41,7 +41,7 @@ def copy_corpus_to_storage() -> None:
 
 def ingest_hr_policies(force: bool = False) -> None:
     """The clean HR-only collection the app connects to."""
-    name = config.QDRANT_COLLECTION_NAME
+    name = config.COLLECTION_NAME
     if collection_exists(name) and not force:
         logger.info("Collection '%s' already populated — skipping (use --force to rebuild).", name)
         return
@@ -63,7 +63,7 @@ def ingest_noisy_corpus(force: bool = False) -> None:
 
     Raw pdf/docx/pptx are parsed into the processed JSON zone first —
     always on force=True, otherwise only when that zone is still empty."""
-    name = config.QDRANT_NOISY_COLLECTION_NAME
+    name = config.NOISY_COLLECTION_NAME
     if collection_exists(name) and not force:
         logger.info("Collection '%s' already populated — skipping (use --force to rebuild).", name)
         return

@@ -1,8 +1,8 @@
 """16 · ingest.py — entry point: run the data ingestion pipeline (09).
 
-    data/ files  ->  storage/raw/  ->  storage/processed/  ->  Qdrant
+    data/ files  ->  storage/raw/  ->  storage/processed/  ->  Supabase
 
-Idempotent: a Qdrant collection that already has data is left alone.
+Idempotent: a collection that already has data is left alone.
 
   python ingest.py                 # ingest whatever is missing
   python ingest.py --force         # rebuild both collections from scratch
