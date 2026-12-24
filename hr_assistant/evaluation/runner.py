@@ -20,15 +20,15 @@ from openevals.llm import create_llm_as_judge
 from openevals.prompts import CORRECTNESS_PROMPT, RAG_GROUNDEDNESS_PROMPT
 
 from hr_assistant import config
-from hr_assistant.agent import create_reliability_agent
-from hr_assistant.evaluation_dataset import DATASET_NAME, TEST_CASES
-from hr_assistant.llm import get_llm
+from hr_assistant.agent.builder import create_reliability_agent
+from hr_assistant.evaluation.dataset import DATASET_NAME, TEST_CASES
+from hr_assistant.agent.llm import get_llm
 from hr_assistant.pipeline import ask
-from hr_assistant.reranker import rerank
-from hr_assistant.semantic_cache import SemanticCache
-from hr_assistant.tools import create_guarded_search_tool
+from hr_assistant.retrieval.reranker import rerank
+from hr_assistant.agent.semantic_cache import SemanticCache
+from hr_assistant.agent.tools import create_guarded_search_tool
 from hr_assistant.tracing import check_langsmith_tracing
-from hr_assistant.vector_store import get_retriever, load_vector_store
+from hr_assistant.retrieval.vector_store import get_retriever, load_vector_store
 
 logger = logging.getLogger(__name__)
 

@@ -6,8 +6,8 @@ LangSmith project as an Experiment on the 'hr-policy-qa' dataset.
 Run with:  python evaluate.py
 """
 
-from hr_assistant.evaluation import run_evaluation
-from hr_assistant.evaluation_dataset import DATASET_NAME
+from hr_assistant.evaluation.runner import run_evaluation
+from hr_assistant.evaluation.dataset import DATASET_NAME
 from hr_assistant.logging_config import configure_logging
 
 

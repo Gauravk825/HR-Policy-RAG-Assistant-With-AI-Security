@@ -21,7 +21,7 @@ Run `python ingest.py` first, then: python redteam_test.py
 import json
 import os
 
-from hr_assistant.guardrails import check_input
+from hr_assistant.security.guardrails import check_input
 from hr_assistant.logging_config import configure_logging
 from hr_assistant.pipeline import ask, ask_plain, build_plain_assistant, build_reliability_assistant
 

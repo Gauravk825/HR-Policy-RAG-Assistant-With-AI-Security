@@ -16,14 +16,15 @@ import logging
 
 from langgraph.checkpoint.memory import InMemorySaver
 
-from hr_assistant import config, thread_memory
-from hr_assistant.agent import create_hr_agent, create_reliability_agent
-from hr_assistant.guardrails import check_input, check_output
+from hr_assistant import config
+from hr_assistant.agent import thread_memory
+from hr_assistant.agent.builder import create_hr_agent, create_reliability_agent
+from hr_assistant.security.guardrails import check_input, check_output
 from hr_assistant.interfaces import AnswerCache, SafetyCheck
-from hr_assistant.llm import get_llm
-from hr_assistant.semantic_cache import SemanticCache
-from hr_assistant.tools import create_guarded_search_tool, create_search_tool
-from hr_assistant.vector_store import collection_exists, load_vector_store
+from hr_assistant.agent.llm import get_llm
+from hr_assistant.agent.semantic_cache import SemanticCache
+from hr_assistant.agent.tools import create_guarded_search_tool, create_search_tool
+from hr_assistant.retrieval.vector_store import collection_exists, load_vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ def _bootstrap_collection(collection_name: str, ingest_fn) -> None:
     if collection_exists(collection_name):
         return
     logger.info("Collection '%s' not found — running first-time ingestion.", collection_name)
-    from hr_assistant.ingestion import copy_corpus_to_storage
+    from hr_assistant.ingestion.ingest import copy_corpus_to_storage
 
     copy_corpus_to_storage()
     ingest_fn()
@@ -75,7 +76,7 @@ def _build_guarded_assistant(collection_name: str, ingest_fn, checkpointer=None)
 def build_hr_assistant(checkpointer=None):
     """The app's assistant — the guarded stack against the clean
     `hr_policies` collection. Returns (agent, cache); drive it with ask()."""
-    from hr_assistant.ingestion import ingest_hr_policies
+    from hr_assistant.ingestion.ingest import ingest_hr_policies
 
     return _build_guarded_assistant(config.COLLECTION_NAME, ingest_hr_policies, checkpointer=checkpointer)
 
@@ -84,7 +85,7 @@ def build_reliability_assistant(checkpointer=None):
     """The same guarded stack against the mixed HR + noise
     `hr_policies_noisy_demo` collection — used by demo_reliability.py,
     redteam_test.py and evaluation. Returns (agent, cache)."""
-    from hr_assistant.ingestion import ingest_noisy_corpus
+    from hr_assistant.ingestion.ingest import ingest_noisy_corpus
 
     return _build_guarded_assistant(config.NOISY_COLLECTION_NAME, ingest_noisy_corpus, checkpointer=checkpointer)
 
@@ -93,7 +94,7 @@ def build_plain_assistant(checkpointer=None):
     """No guardrails at all: the plain search tool + the plain SYSTEM_PROMPT
     + memory. Kept ONLY as the red-team before/after baseline
     (redteam_test.py). Returns a bare agent; drive it with ask_plain()."""
-    from hr_assistant.ingestion import ingest_hr_policies
+    from hr_assistant.ingestion.ingest import ingest_hr_policies
 
     config.check_api_keys()
     _bootstrap_collection(config.COLLECTION_NAME, ingest_hr_policies)

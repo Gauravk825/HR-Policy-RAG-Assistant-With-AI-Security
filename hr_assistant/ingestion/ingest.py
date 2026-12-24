@@ -16,10 +16,10 @@ import logging
 import shutil
 
 from hr_assistant import config
-from hr_assistant.document_loader import load_documents, load_processed_documents
-from hr_assistant.processor import process_raw_to_json
-from hr_assistant.splitter import split_into_chunks
-from hr_assistant.vector_store import build_vector_store, collection_exists
+from hr_assistant.ingestion.document_loader import load_documents, load_processed_documents
+from hr_assistant.ingestion.processor import process_raw_to_json
+from hr_assistant.ingestion.splitter import split_into_chunks
+from hr_assistant.retrieval.vector_store import build_vector_store, collection_exists
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,6 @@
 """13 · guardrails — input/output SAFETY guardrail.
 
-Not to be confused with the RAG SCOPE guardrail in hr_assistant/tools.py
+Not to be confused with the RAG SCOPE guardrail in hr_assistant/agent/tools.py
 (category filter + relevance threshold, which stops non-HR content from ever
 being retrieved). This module screens the raw text going in and out of the
 agent for prompt injection / jailbreak attempts and unsafe or sensitive
@@ -60,7 +60,7 @@ def _classifier_llm():
     wasted work."""
     global _classifier
     if _classifier is None:
-        from hr_assistant.llm import get_llm
+        from hr_assistant.agent.llm import get_llm
 
         _classifier = get_llm().with_structured_output(_SafetyVerdict)
     return _classifier

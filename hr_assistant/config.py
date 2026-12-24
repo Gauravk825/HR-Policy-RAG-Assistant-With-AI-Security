@@ -68,7 +68,7 @@ LLM_MODEL_NAME = os.getenv("LLM_MODEL_NAME") or _LLM_DEFAULT_MODELS[LLM_PROVIDER
 # LLM_PROVIDER=litellm only: models tried, in order, if the primary (Gemini)
 # keeps failing after its retries — rate limit, timeout, outage. Written as
 # "<provider>/<model>"; providers: groq, openai, ollama, gemini. A fallback
-# whose API key is missing is skipped with a warning (see hr_assistant/llm.py).
+# whose API key is missing is skipped with a warning (see hr_assistant/agent/llm.py).
 FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv("FALLBACK_MODELS", "groq/llama-3.3-70b-versatile,openai/gpt-4o-mini").split(",")
@@ -134,7 +134,7 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "60"))
 TOP_K_RESULTS = int(os.getenv("TOP_K_RESULTS", "5"))
 RERANK_CANDIDATE_K = int(os.getenv("RERANK_CANDIDATE_K", "12"))  # wider shortlist before re-ranking
 
-## SCOPE GUARDRAIL — see hr_assistant/tools.py
+## SCOPE GUARDRAIL — see hr_assistant/agent/tools.py
 
 # Exact values used in each policy file's "Policy Category:" line. The guarded
 # search tool hard-filters retrieval to these, so Finance/Sales/Operations
@@ -159,7 +159,7 @@ RELEVANCE_THRESHOLD = float(os.getenv("RELEVANCE_THRESHOLD", "0.35"))
 #          run through `transformers`) screens each INPUT first, then the LLM
 #          check runs as above. Output is checked by the LLM only. Optional,
 #          heavier install (torch + transformers) and a Hugging Face login with
-#          Meta's license accepted — see hr_assistant/guardrails.py.
+#          Meta's license accepted — see hr_assistant/security/guardrails.py.
 # "none" : disabled.
 GUARDRAIL_PROVIDER = os.getenv("GUARDRAIL_PROVIDER", "llm").lower()
 if GUARDRAIL_PROVIDER not in ("llm", "promptguard+llm", "none"):

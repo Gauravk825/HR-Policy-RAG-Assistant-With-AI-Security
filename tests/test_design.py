@@ -9,7 +9,10 @@ os.environ["LANGSMITH_TRACING"] = "false"  # keep test runs out of LangSmith
 
 from langchain_core.documents import Document
 
-from hr_assistant import config, guardrails, pipeline, reranker, tools
+from hr_assistant import config, pipeline
+from hr_assistant.security import guardrails
+from hr_assistant.retrieval import reranker
+from hr_assistant.agent import tools
 
 
 class FakeStore:

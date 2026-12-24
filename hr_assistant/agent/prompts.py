@@ -12,7 +12,7 @@ model reads), not settings. Two prompts:
 
 The identity lock is a defense-in-depth *layer*, not the guardrail itself —
 the real scope enforcement is the category filter + relevance threshold in
-hr_assistant/tools.py.
+hr_assistant/agent/tools.py.
 """
 
 # Added after the red-team pass (see redteam_test.py / RED_TEAM_TEST_RESULTS.md)

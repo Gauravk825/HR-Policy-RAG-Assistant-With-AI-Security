@@ -16,7 +16,7 @@ from pptx import Presentation
 from pypdf import PdfReader
 
 from hr_assistant import config
-from hr_assistant.document_loader import extract_policy_category
+from hr_assistant.ingestion.document_loader import extract_policy_category
 
 logger = logging.getLogger(__name__)
 

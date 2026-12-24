@@ -26,9 +26,10 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.retrievers import BaseRetriever
 
-from hr_assistant import config, pg_schema
-from hr_assistant.db import default_database
-from hr_assistant.embeddings import get_embeddings_model
+from hr_assistant import config
+from hr_assistant.retrieval import pg_schema
+from hr_assistant.retrieval.db import default_database
+from hr_assistant.retrieval.embeddings import get_embeddings_model
 from hr_assistant.interfaces import Database
 
 logger = logging.getLogger(__name__)

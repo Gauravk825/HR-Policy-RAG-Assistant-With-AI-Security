@@ -29,7 +29,7 @@ from langchain_core.embeddings import Embeddings
 from langsmith import traceable
 
 from hr_assistant import config
-from hr_assistant.embeddings import get_embeddings_model
+from hr_assistant.retrieval.embeddings import get_embeddings_model
 
 logger = logging.getLogger(__name__)
 

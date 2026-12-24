@@ -36,14 +36,22 @@ No Jina key? Set `EMBEDDING_PROVIDER=local` and `RERANKER_PROVIDER=local`.
 To use another model set `LLM_PROVIDER` to `openai`, `groq` or `ollama` — see `.env.example`.
 `LANGSMITH_API_KEY` + `LANGSMITH_TRACING=true` are optional.
 
-## The code, in reading order
+## Project layout
 
-Every file is numbered in its docstring. `hr_assistant/`: **01** config ·
-**02** prompts · **03** logging · **04** document_loader · **05** processor ·
-**06** splitter · **07** embeddings · **08** vector_store · **09** ingestion ·
-**10** reranker · **11** tools · **12** llm · **13** agent · **14** pipeline ·
-**15** tracing. Entry scripts: **16** `ingest.py` · **17** `main.py` ·
-**18** `app.py` · **19** `studio_graph.py`.
+```
+hr_assistant/
+├── config.py  interfaces.py  logging_config.py  tracing.py   shared
+├── pipeline.py  studio_graph.py                              wiring
+├── ingestion/   document_loader, processor, splitter, ingest
+├── retrieval/   db, pg_schema, vector_store, embeddings, reranker
+├── agent/       builder, tools, prompts, llm, thread_memory, semantic_cache
+├── security/    guardrails
+└── evaluation/  runner, dataset
+tests/           offline tests
+```
+
+Read in this order: `config.py`, `ingestion/`, `retrieval/`, `agent/`, `security/`, then
+`pipeline.py`. The entry scripts (`ingest.py`, `main.py`, `app.py`) are at the repo root.
 
 ## The scripts
 
@@ -66,7 +74,7 @@ question
   -> the LLM writes the answer from those chunks  ->  answer + citation
 ```
 
-Ingestion is a **separate** step — `hr_assistant/ingestion.py` is the only
+Ingestion is a **separate** step — `hr_assistant/ingestion/ingest.py` is the only
 writer to Supabase. Everything else connects to what it built.
 
 ## Security layers (Phase 2 — branch `phase-2-security`)

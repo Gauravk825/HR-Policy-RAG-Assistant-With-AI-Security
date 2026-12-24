@@ -16,7 +16,7 @@ it has already been run.
 
 import argparse
 
-from hr_assistant.ingestion import run_ingestion
+from hr_assistant.ingestion.ingest import run_ingestion
 from hr_assistant.logging_config import configure_logging
 
 

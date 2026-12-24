@@ -8,7 +8,7 @@ Two variants, differing only in which prompt (from prompts.py, 02) they run:
 
 from langchain.agents import create_agent
 
-from hr_assistant import prompts
+from hr_assistant.agent import prompts
 
 
 def _build_agent(llm, tools, system_prompt: str, checkpointer=None):

@@ -14,8 +14,8 @@ from langchain.tools import tool
 
 from hr_assistant import config
 from hr_assistant.interfaces import Reranker, SearchableStore
-from hr_assistant.reranker import rerank_with_scores
-from hr_assistant.vector_store import get_retriever
+from hr_assistant.retrieval.reranker import rerank_with_scores
+from hr_assistant.retrieval.vector_store import get_retriever
 
 NOT_FOUND_SENTINEL = "NOT_FOUND: no relevant HR policy content matched this question."
 
