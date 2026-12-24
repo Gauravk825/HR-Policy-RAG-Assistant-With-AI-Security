@@ -10,6 +10,7 @@ own output.
 
 import logging
 import os
+import warnings
 
 _CONFIGURED = False
 
@@ -31,4 +32,10 @@ def configure_logging(level: "str | int | None" = None) -> None:
     # basicConfig above is a no-op there; make sure our package's lines
     # still pass the level filter.
     logging.getLogger("hr_assistant").setLevel(level or os.getenv("LOG_LEVEL", "INFO"))
+    # Third-party chatter that buries our INFO lines: LiteLLM logs every model
+    # call, httpx every HTTP request. Warnings/errors from them still show.
+    for noisy in ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy", "httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    # Harmless pydantic notice emitted on every LiteLLM response.
+    warnings.filterwarnings("ignore", message="Pydantic serializer warnings", category=UserWarning)
     _CONFIGURED = True

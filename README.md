@@ -69,6 +69,26 @@ question
 Ingestion is a **separate** step — `hr_assistant/ingestion.py` is the only
 writer to Supabase. Everything else connects to what it built.
 
+## Security layers (Phase 2 — branch `phase-2-security`)
+
+`ask()` in `hr_assistant/pipeline.py` now runs every question through:
+
+```
+input guardrail (question + last 6 user turns) -> semantic cache -> agent
+  -> output guardrail -> cache store
+```
+
+| Layer | Where | What it stops |
+|---|---|---|
+| Safety guardrail | `guardrails.py` | prompt injection, jailbreaks, persona changes, unsafe / leaked content |
+| Scope guardrail | `tools.py` | non-HR documents can't be retrieved; weak matches return NOT_FOUND |
+| Identity lock | `prompts.py` | "you are now X" style persona hijacks |
+| Semantic cache | `semantic_cache.py` | repeat questions skip the LLM (in memory, per process) |
+| LLM fallback | `llm.py` | `LLM_PROVIDER=litellm`: Gemini, then Groq / OpenAI on failure |
+
+Test it: `python demo_reliability.py` (walkthrough), `python redteam_test.py`
+(7 attacks, plain vs guarded), `python evaluate.py` (LangSmith quality scores).
+
 ## Documentation
 
 Read `docs/` in order — [01 Overview](docs/01-overview.md)–[08 The Agent](docs/08-the-agent.md)

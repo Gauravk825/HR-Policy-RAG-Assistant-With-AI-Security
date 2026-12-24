@@ -13,6 +13,8 @@ langgraph>=0.2
 
 # LLM — install the one you use (LLM_PROVIDER in .env)
 langchain-google-genai      # gemini  (Google AI Studio key — free tier)
+litellm                     # litellm = Gemini + automatic fallback chain
+langchain-litellm
 # langchain-openai          # openai  (also needed for EMBEDDING_PROVIDER=openai)
 # langchain-groq            # groq
 # langchain-ollama          # ollama  (also for EMBEDDING_PROVIDER=ollama)
@@ -23,6 +25,19 @@ psycopg[binary]>=3.1
 # fastembed — only for the local embeddings / reranker
 # (EMBEDDING_PROVIDER=local / RERANKER_PROVIDER=local). Not needed with Jina.
 # fastembed>=0.5
+
+# semantic cache (cosine similarity) + safety-guardrail verdict model
+numpy
+pydantic
+
+# Optional input filter — GUARDRAIL_PROVIDER=promptguard+llm. Heavy: PyTorch +
+# transformers, and Meta's gated Llama Prompt Guard 2 model from Hugging Face.
+# torch
+# transformers
+
+# evaluate.py only — LLM-as-judge scoring in LangSmith (needs GROQ_API_KEY)
+# langchain-openai
+# openevals
 
 # document parsing (pdf/docx/pptx)
 pypdf
