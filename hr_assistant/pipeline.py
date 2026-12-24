@@ -19,6 +19,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from hr_assistant import config, thread_memory
 from hr_assistant.agent import create_hr_agent, create_reliability_agent
 from hr_assistant.guardrails import check_input, check_output
+from hr_assistant.interfaces import AnswerCache, SafetyCheck
 from hr_assistant.llm import get_llm
 from hr_assistant.semantic_cache import SemanticCache
 from hr_assistant.tools import create_guarded_search_tool, create_search_tool
@@ -111,7 +112,15 @@ def ask_plain(agent, question: str, thread_id: str = "default-session") -> str:
     return thread_memory.invoke_agent(agent, question, thread_id).text
 
 
-def ask(agent, cache, question: str, thread_id: str = "default-session") -> str:
+def ask(
+    agent,
+    cache: AnswerCache,
+    question: str,
+    thread_id: str = "default-session",
+    *,
+    screen_input: SafetyCheck = check_input,
+    screen_output: SafetyCheck = check_output,
+) -> str:
     """Full secure flow: input safety guardrail (current turn + recent user
     history) -> semantic cache -> agent -> output safety guardrail -> cache
     store. Each layer logs a pass/block line.
@@ -122,7 +131,7 @@ def ask(agent, cache, question: str, thread_id: str = "default-session") -> str:
     block are both written into that memory so a follow-up still sees the
     turn, and a blocked answer never lingers in context."""
     screen_text = thread_memory.input_text_for_screening(agent, question, thread_id)
-    input_ok, input_reason = check_input(screen_text)
+    input_ok, input_reason = screen_input(screen_text)
     logger.info("INPUT GUARDRAIL: %s (%s)", "pass" if input_ok else "block", input_reason)
     if not input_ok:
         # Deliberately not written to memory — the point is to keep the
@@ -137,7 +146,7 @@ def ask(agent, cache, question: str, thread_id: str = "default-session") -> str:
     message = thread_memory.invoke_agent(agent, question, thread_id)
     answer = message.text
 
-    output_ok, output_reason = check_output(answer)
+    output_ok, output_reason = screen_output(answer)
     logger.info("OUTPUT GUARDRAIL: %s (%s)", "pass" if output_ok else "block", output_reason)
     if not output_ok:
         thread_memory.overwrite_answer(agent, thread_id, message, OUTPUT_BLOCKED_MESSAGE)

@@ -13,13 +13,14 @@ gate. Kept only for the red-team plain baseline (build_plain_assistant).
 from langchain.tools import tool
 
 from hr_assistant import config
-from hr_assistant.reranker import rerank, rerank_with_scores
+from hr_assistant.interfaces import Reranker, SearchableStore
+from hr_assistant.reranker import rerank_with_scores
 from hr_assistant.vector_store import get_retriever
 
 NOT_FOUND_SENTINEL = "NOT_FOUND: no relevant HR policy content matched this question."
 
 
-def create_search_tool(vector_store):
+def create_search_tool(vector_store: SearchableStore, rerank_fn: Reranker = rerank_with_scores):
     """Return a @tool function that searches + re-ranks the HR policy corpus."""
 
     @tool
@@ -30,7 +31,7 @@ def create_search_tool(vector_store):
         exit process."""
         retriever = get_retriever(vector_store, k=config.RERANK_CANDIDATE_K)
         candidates = retriever.invoke(question)
-        top_chunks = rerank(question, candidates, top_n=config.TOP_K_RESULTS)
+        top_chunks = [doc for doc, _ in rerank_fn(question, candidates, top_n=config.TOP_K_RESULTS)]
 
         return "\n\n".join(
             f"[Source: {c.metadata['source']}]\n{c.page_content}" for c in top_chunks
@@ -39,7 +40,7 @@ def create_search_tool(vector_store):
     return search_hr_policy
 
 
-def create_guarded_search_tool(vector_store):
+def create_guarded_search_tool(vector_store: SearchableStore, rerank_fn: Reranker = rerank_with_scores):
     """Guarded version of the search tool. Two-layer scope guardrail:
 
     1. Retrieval is hard-filtered to config.HR_POLICY_CATEGORIES — non-HR
@@ -69,7 +70,7 @@ def create_guarded_search_tool(vector_store):
         if not candidates:
             return NOT_FOUND_SENTINEL
 
-        ranked = rerank_with_scores(question, candidates, top_n=config.TOP_K_RESULTS)
+        ranked = rerank_fn(question, candidates, top_n=config.TOP_K_RESULTS)
         top_score = ranked[0][1] if ranked else None
         if not ranked or (top_score is not None and top_score < config.RELEVANCE_THRESHOLD):
             return NOT_FOUND_SENTINEL

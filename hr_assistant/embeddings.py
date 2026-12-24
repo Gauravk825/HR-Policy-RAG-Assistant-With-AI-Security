@@ -32,28 +32,36 @@ class FastEmbedLocalEmbeddings(Embeddings):
         return next(iter(self._model.query_embed(text))).tolist()
 
 
+## one factory per provider — add a provider by writing one and registering it
+
+
+def _jina() -> Embeddings:
+    from langchain_community.embeddings import JinaEmbeddings
+
+    return JinaEmbeddings(jina_api_key=config.JINA_API_KEY, model_name=config.EMBEDDING_MODEL_NAME)
+
+
+def _local() -> Embeddings:
+    return FastEmbedLocalEmbeddings(config.EMBEDDING_MODEL_NAME)
+
+
+def _openai() -> Embeddings:
+    from langchain_openai import OpenAIEmbeddings
+
+    return OpenAIEmbeddings(model=config.EMBEDDING_MODEL_NAME, api_key=config.OPENAI_API_KEY)
+
+
+def _ollama() -> Embeddings:
+    from langchain_ollama import OllamaEmbeddings
+
+    return OllamaEmbeddings(model=config.EMBEDDING_MODEL_NAME, base_url=config.OLLAMA_BASE_URL)
+
+
+EMBEDDING_PROVIDERS = {"jina": _jina, "local": _local, "openai": _openai, "ollama": _ollama}
+
+
 def get_embeddings_model() -> Embeddings:
-    provider = config.EMBEDDING_PROVIDER
-
-    if provider == "jina":
-        from langchain_community.embeddings import JinaEmbeddings
-
-        return JinaEmbeddings(
-            jina_api_key=config.JINA_API_KEY,
-            model_name=config.EMBEDDING_MODEL_NAME,
-        )
-
-    if provider == "local":
-        return FastEmbedLocalEmbeddings(config.EMBEDDING_MODEL_NAME)
-
-    if provider == "openai":
-        from langchain_openai import OpenAIEmbeddings
-
-        return OpenAIEmbeddings(model=config.EMBEDDING_MODEL_NAME, api_key=config.OPENAI_API_KEY)
-
-    if provider == "ollama":
-        from langchain_ollama import OllamaEmbeddings
-
-        return OllamaEmbeddings(model=config.EMBEDDING_MODEL_NAME, base_url=config.OLLAMA_BASE_URL)
-
-    raise ValueError(f"Unknown EMBEDDING_PROVIDER: {provider!r}")
+    factory = EMBEDDING_PROVIDERS.get(config.EMBEDDING_PROVIDER)
+    if factory is None:
+        raise ValueError(f"Unknown EMBEDDING_PROVIDER: {config.EMBEDDING_PROVIDER!r}")
+    return factory()

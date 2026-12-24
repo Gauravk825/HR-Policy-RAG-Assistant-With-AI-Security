@@ -25,6 +25,7 @@ import time
 from collections import deque
 
 import numpy as np
+from langchain_core.embeddings import Embeddings
 from langsmith import traceable
 
 from hr_assistant import config
@@ -39,10 +40,11 @@ class SemanticCache:
         threshold: float = config.SEMANTIC_CACHE_THRESHOLD,
         max_entries: int = config.SEMANTIC_CACHE_MAX_ENTRIES,
         ttl_seconds: int = config.SEMANTIC_CACHE_TTL_SECONDS,
+        embeddings: "Embeddings | None" = None,
     ):
         self.threshold = threshold
         self.ttl_seconds = ttl_seconds
-        self._embeddings_model = get_embeddings_model()
+        self._embeddings_model = embeddings or get_embeddings_model()
         # deque(maxlen=...) drops the oldest entry automatically on append.
         self._entries: "deque[dict]" = deque(maxlen=max_entries)
         # The (question, raw embedding) most recently computed by lookup(),

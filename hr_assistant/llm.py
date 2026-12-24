@@ -76,49 +76,51 @@ def _litellm_router():
     return _router
 
 
+## one factory per provider — add a provider by writing one and registering it
+
+
+def _litellm():
+    from langchain_litellm import ChatLiteLLMRouter
+
+    return ChatLiteLLMRouter(router=_litellm_router(), model_name=_PRIMARY_GROUP, temperature=0)
+
+
+def _gemini():
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    return ChatGoogleGenerativeAI(model=config.LLM_MODEL_NAME, google_api_key=config.GOOGLE_API_KEY, temperature=0)
+
+
+def _openai():
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(model=config.LLM_MODEL_NAME, api_key=config.OPENAI_API_KEY, temperature=0)
+
+
+def _groq():
+    from langchain_groq import ChatGroq
+
+    return ChatGroq(model=config.LLM_MODEL_NAME, api_key=config.GROQ_API_KEY, temperature=0)
+
+
+def _ollama():
+    from langchain_ollama import ChatOllama
+
+    return ChatOllama(model=config.LLM_MODEL_NAME, base_url=config.OLLAMA_BASE_URL, temperature=0)
+
+
+LLM_PROVIDERS = {
+    "litellm": _litellm,
+    "gemini": _gemini,
+    "openai": _openai,
+    "groq": _groq,
+    "ollama": _ollama,
+}
+
+
 def get_llm():
     """The app's chat model, temperature 0."""
-    provider = config.LLM_PROVIDER
-
-    if provider == "litellm":
-        from langchain_litellm import ChatLiteLLMRouter
-
-        return ChatLiteLLMRouter(router=_litellm_router(), model_name=_PRIMARY_GROUP, temperature=0)
-
-    if provider == "gemini":
-        from langchain_google_genai import ChatGoogleGenerativeAI
-
-        return ChatGoogleGenerativeAI(
-            model=config.LLM_MODEL_NAME,
-            google_api_key=config.GOOGLE_API_KEY,
-            temperature=0,
-        )
-
-    if provider == "openai":
-        from langchain_openai import ChatOpenAI
-
-        return ChatOpenAI(
-            model=config.LLM_MODEL_NAME,
-            api_key=config.OPENAI_API_KEY,
-            temperature=0,
-        )
-
-    if provider == "groq":
-        from langchain_groq import ChatGroq
-
-        return ChatGroq(
-            model=config.LLM_MODEL_NAME,
-            api_key=config.GROQ_API_KEY,
-            temperature=0,
-        )
-
-    if provider == "ollama":
-        from langchain_ollama import ChatOllama
-
-        return ChatOllama(
-            model=config.LLM_MODEL_NAME,
-            base_url=config.OLLAMA_BASE_URL,
-            temperature=0,
-        )
-
-    raise ValueError(f"Unknown LLM_PROVIDER: {provider!r}")
+    factory = LLM_PROVIDERS.get(config.LLM_PROVIDER)
+    if factory is None:
+        raise ValueError(f"Unknown LLM_PROVIDER: {config.LLM_PROVIDER!r}")
+    return factory()

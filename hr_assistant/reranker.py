@@ -65,6 +65,14 @@ def _rerank_jina(query: str, candidates: list, top_n: int) -> list[tuple]:
     return [(candidates[r["index"]], r["relevance_score"]) for r in response.json()["results"]]
 
 
+def _rerank_none(query: str, candidates: list, top_n: int) -> list[tuple]:
+    return [(c, None) for c in candidates[:top_n]]
+
+
+# provider name -> a Reranker (see interfaces.py). Add one here, nothing else changes.
+RERANKERS = {"jina": _rerank_jina, "local": _rerank_local, "none": _rerank_none}
+
+
 def rerank_with_scores(query: str, candidates: list, top_n: int = config.TOP_K_RESULTS) -> list[tuple]:
     """Re-rank `candidates` (a wide shortlist — see RERANK_CANDIDATE_K) and
     return up to `top_n` (Document, score) pairs, best first. If the reranker
@@ -73,19 +81,14 @@ def rerank_with_scores(query: str, candidates: list, top_n: int = config.TOP_K_R
     if not candidates:
         return []
 
-    provider = config.RERANKER_PROVIDER
-    if provider == "none":
-        return [(c, None) for c in candidates[:top_n]]
-
     try:
-        if provider == "local":
-            return _rerank_local(query, candidates, top_n)
-        if provider == "jina":
-            return _rerank_jina(query, candidates, top_n)
-        raise ValueError(f"Unknown RERANKER_PROVIDER: {provider!r}")
+        reranker = RERANKERS.get(config.RERANKER_PROVIDER)
+        if reranker is None:
+            raise ValueError(f"Unknown RERANKER_PROVIDER: {config.RERANKER_PROVIDER!r}")
+        return reranker(query, candidates, top_n)
     except Exception:
         logger.exception("Re-ranking failed — falling back to retrieval order.")
-        return [(c, None) for c in candidates[:top_n]]
+        return _rerank_none(query, candidates, top_n)
 
 
 def rerank(query: str, candidates: list, top_n: int = config.TOP_K_RESULTS) -> list:

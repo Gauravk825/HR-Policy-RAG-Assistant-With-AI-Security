@@ -35,6 +35,8 @@ The error is logged either way.
 """
 
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from langsmith import traceable
 from pydantic import BaseModel
@@ -149,15 +151,40 @@ def _on_provider_error(direction: str, exc: Exception) -> tuple[bool, str]:
     return False, f"guardrail error — failing closed ({exc})"
 
 
+@dataclass(frozen=True)
+class Screener:
+    """One safety check: `check(text, direction)` -> (allowed, reason), applied
+    to the directions it lists."""
+
+    check: Callable[[str, str], "tuple[bool, str]"]
+    directions: tuple[str, ...] = ("input", "output")
+
+
+PROMPT_GUARD = Screener(lambda text, _direction: _check_with_prompt_guard(text), directions=("input",))
+LLM_CLASSIFIER = Screener(_check_with_llm)
+
+# provider name -> screeners run in order; the first block wins. A new guardrail
+# is a new Screener added here — _check() does not change.
+GUARDRAIL_PROVIDERS: "dict[str, tuple[Screener, ...]]" = {
+    "none": (),
+    "llm": (LLM_CLASSIFIER,),
+    "promptguard+llm": (PROMPT_GUARD, LLM_CLASSIFIER),  # cheap local filter first
+}
+
+
 def _check(text: str, direction: str) -> tuple[bool, str]:
-    if config.GUARDRAIL_PROVIDER == "none":
+    screeners = GUARDRAIL_PROVIDERS[config.GUARDRAIL_PROVIDER]
+    if not screeners:
         return True, "guardrail disabled"
+    reason = "no check applies"
     try:
-        if direction == "input" and config.GUARDRAIL_PROVIDER == "promptguard+llm":
-            allowed, reason = _check_with_prompt_guard(text)
+        for screener in screeners:
+            if direction not in screener.directions:
+                continue
+            allowed, reason = screener.check(text, direction)
             if not allowed:
-                return False, reason  # blocked before any LLM call is spent
-        return _check_with_llm(text, direction)
+                return False, reason  # later (costlier) checks are skipped
+        return True, reason
     except Exception as exc:  # noqa: BLE001 — a screening error must not crash the request
         return _on_provider_error(direction, exc)
 

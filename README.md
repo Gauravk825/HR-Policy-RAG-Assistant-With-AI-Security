@@ -89,6 +89,16 @@ input guardrail (question + last 6 user turns) -> semantic cache -> agent
 Test it: `python demo_reliability.py` (walkthrough), `python redteam_test.py`
 (7 attacks, plain vs guarded), `python evaluate.py` (LangSmith quality scores).
 
+## Design (SOLID)
+
+- **One job per module:** `db.py` (connection), `pg_schema.py` (tables), `vector_store.py` (search and upsert).
+- **Extend without editing the dispatch:** `LLM_PROVIDERS`, `EMBEDDING_PROVIDERS`, `RERANKERS` and
+  `GUARDRAIL_PROVIDERS` are registries. A new provider also needs its default model / key check in `config.py`.
+- **Depend on contracts:** `interfaces.py`. The search tools, vector store, cache and `ask()` accept
+  their collaborators as optional arguments, so tests pass in fakes.
+
+Offline tests (no keys, no network): `pip install pytest`, then `python -m pytest tests`.
+
 ## Documentation
 
 Read `docs/` in order — [01 Overview](docs/01-overview.md)–[08 The Agent](docs/08-the-agent.md)

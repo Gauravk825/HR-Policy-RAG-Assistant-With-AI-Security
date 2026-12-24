@@ -55,3 +55,6 @@ langgraph-cli[inmem]
 
 # LangSmith — request tracing
 langsmith
+
+# tests (python -m pytest tests)
+# pytest
