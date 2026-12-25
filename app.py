@@ -1,11 +1,30 @@
 """23 · app.py — entry point: Streamlit chat UI, the full secure pipeline.
 
+Access: Google login + an employee allow-list when [auth] secrets exist (see
+security/access.py). Without them the app only runs if ALLOW_OPEN_MODE=true.
+
 Run with:  streamlit run app.py
 """
 
+import os
 import uuid
 
 import streamlit as st
+
+
+def _export_secrets() -> None:
+    """Hosts such as Streamlit Community Cloud provide settings as secrets, not
+    a .env file. Copy the top-level text values into the environment BEFORE
+    hr_assistant.config reads it. Real environment variables win."""
+    try:
+        for key, value in st.secrets.items():
+            if isinstance(value, str):
+                os.environ.setdefault(key, value)
+    except FileNotFoundError:
+        pass  # no secrets.toml — local run using .env
+
+
+_export_secrets()
 
 from hr_assistant.logging_config import configure_logging
 from hr_assistant.pipeline import (
@@ -26,6 +45,44 @@ st.title("🤖 HR Policy Assistant")
 st.caption("Ask me anything about company HR policy — leave, WFH, notice period, and more.")
 
 from hr_assistant import config
+from hr_assistant.security.access import Access, decide_access
+
+
+def _require_access() -> None:
+    """Stop the script here unless this visitor may use the assistant."""
+    try:
+        auth_configured = bool(st.secrets.get("auth"))
+    except FileNotFoundError:
+        auth_configured = False
+
+    access = decide_access(
+        auth_configured=auth_configured,
+        user=st.user.to_dict() if auth_configured else {},
+        allowed_emails=config.ALLOWED_EMPLOYEE_EMAILS,
+        allow_open_mode=config.ALLOW_OPEN_MODE,
+    )
+    if access is Access.OPEN:
+        st.sidebar.warning("Open local mode — Google login is not configured.")
+        return
+    if access is Access.MISCONFIGURED:
+        st.error(
+            "Login is not configured, so the app is closed. Add the [auth] secrets, "
+            "or set ALLOW_OPEN_MODE=true for local development."
+        )
+        st.stop()
+    if access is Access.LOGIN:
+        st.info("Please log in with your company Google account.")
+        st.button("Log in with Google", on_click=st.login, args=("google",))
+        st.stop()
+    if access is Access.DENIED:
+        st.error(f"'{st.user.get('email')}' isn't on the approved employee list.")
+        st.button("Log out", on_click=st.logout)
+        st.stop()
+    st.sidebar.caption(f"Logged in as {st.user.get('email')}")
+    st.sidebar.button("Log out", on_click=st.logout)
+
+
+_require_access()
 
 st.sidebar.caption(f"🛡️ Safety guardrail: {config.GUARDRAIL_PROVIDER}")
 

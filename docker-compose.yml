@@ -1,0 +1,21 @@
+# Local container run. Reads settings from .env.
+#
+#   docker compose up --build            the app at http://localhost:8501
+#   docker compose run --rm ingest       load data/ into Supabase
+#
+# Login: put [auth] in .streamlit/secrets.toml, or ALLOW_OPEN_MODE=true in .env.
+
+services:
+  app:
+    build: .
+    env_file: [.env]
+    ports:
+      - "127.0.0.1:8501:8501"   # this machine only
+    volumes:
+      - ./.streamlit:/app/.streamlit:ro
+
+  ingest:
+    build: .
+    command: python ingest.py
+    env_file: [.env]
+    profiles: [tools]           # not started by `docker compose up`

@@ -1,0 +1,16 @@
+# Local development and optional features. Not installed on the deployed app.
+-r requirements.txt
+
+pytest                      # python -m pytest tests
+langgraph-cli[inmem]        # langgraph dev (Studio)
+
+# optional providers
+# langchain-openai          # LLM_PROVIDER / EMBEDDING_PROVIDER=openai, evaluate.py
+# openevals                 # evaluate.py
+# langchain-groq            # LLM_PROVIDER=groq
+# langchain-ollama          # LLM_PROVIDER / EMBEDDING_PROVIDER=ollama
+# fastembed>=0.5            # local embeddings / reranker
+
+# GUARDRAIL_PROVIDER=promptguard+llm (heavy; gated model on Hugging Face)
+# torch
+# transformers

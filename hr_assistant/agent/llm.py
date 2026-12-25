@@ -15,8 +15,14 @@ you use.
 """
 
 import logging
+import os
 
 from hr_assistant import config
+
+# Use the model price list bundled with litellm instead of downloading it from
+# GitHub at start-up (on a slow network that delays the first answer by ~20s).
+# Must be set before litellm is first imported.
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
 logger = logging.getLogger(__name__)
 

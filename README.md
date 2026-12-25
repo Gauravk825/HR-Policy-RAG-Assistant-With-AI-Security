@@ -107,6 +107,12 @@ Test it: `python demo_reliability.py` (walkthrough), `python redteam_test.py`
 
 Offline tests (no keys, no network): `pip install pytest`, then `python -m pytest tests`.
 
+## Deployment
+
+Google login with an employee allow-list, Docker for local runs, Streamlit
+Community Cloud for hosting: see [DEPLOYMENT.md](DEPLOYMENT.md). For local use
+without login, set `ALLOW_OPEN_MODE=true` in `.env`.
+
 ## Documentation
 
 Read `docs/` in order — [01 Overview](docs/01-overview.md)–[08 The Agent](docs/08-the-agent.md)

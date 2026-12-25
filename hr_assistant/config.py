@@ -193,6 +193,16 @@ SEMANTIC_CACHE_TTL_SECONDS = int(os.getenv("SEMANTIC_CACHE_TTL_SECONDS", "3600")
 GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 JUDGE_MODEL_NAME = os.getenv("JUDGE_MODEL_NAME", "openai/gpt-oss-120b")
 
+## ACCESS CONTROL — Google login (see app.py and security/access.py)
+
+# Comma-separated emails allowed past the login. Empty = nobody gets in.
+ALLOWED_EMPLOYEE_EMAILS = frozenset(
+    e.strip().lower() for e in os.getenv("ALLOWED_EMPLOYEE_EMAILS", "").split(",") if e.strip()
+)
+# Run the web app with NO login when [auth] secrets are absent. For local
+# development only — never set this on a hosted deployment.
+ALLOW_OPEN_MODE = os.getenv("ALLOW_OPEN_MODE", "false").strip().lower() == "true"
+
 ## LANGSMITH — request tracing (env-var based; langchain auto-traces)
 
 LANGSMITH_TRACING = os.getenv("LANGSMITH_TRACING", "false")
