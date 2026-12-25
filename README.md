@@ -6,12 +6,12 @@ employees. The default stack needs **no Google Cloud billing account**.
 
 ## Project phases
 
-The project was built in three phases, one branch each. Every branch builds on
-the one before it.
+The project was built in three phases. Each builds on the one before it, and
+`main` has all three.
 
 | Phase | Branch | What it adds |
 |---|---|---|
-| 1. RAG | `main` | Ingestion, hybrid search, reranking, agent with memory, CLI and Streamlit UI on Supabase |
+| 1. RAG | `phase-1-rag` | Ingestion, hybrid search, reranking, agent with memory, CLI and Streamlit UI on Supabase |
 | 2. AI security | `phase-2-security` | Guardrails, HR scope filter, semantic cache, LLM fallback, red-team tests, subpackage layout |
 | 3. Deployment | `phase-3-deployment` | Google login with allow-list, Docker, deployment guide |
 
