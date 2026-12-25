@@ -4,6 +4,19 @@ A chat assistant that answers HR-policy questions from real policy documents,
 with cited sources, safety guardrails and a Google login restricted to approved
 employees. The default stack needs **no Google Cloud billing account**.
 
+## Project phases
+
+The project was built in three phases, one branch each. Every branch builds on
+the one before it.
+
+| Phase | Branch | What it adds |
+|---|---|---|
+| 1. RAG | `main` | Ingestion, hybrid search, reranking, agent with memory, CLI and Streamlit UI on Supabase |
+| 2. AI security | `phase-2-security` | Guardrails, HR scope filter, semantic cache, LLM fallback, red-team tests, subpackage layout |
+| 3. Deployment | `phase-3-deployment` | Google login with allow-list, Docker, deployment guide |
+
+The [Future enhancements](#future-enhancements) section lists what is planned next.
+
 ## Features
 
 - **Grounded, cited answers** from hybrid search (pgvector + Postgres full-text,
