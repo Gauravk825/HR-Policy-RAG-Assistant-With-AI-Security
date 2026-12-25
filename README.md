@@ -1,40 +1,191 @@
-# HR Policy Assistant — Basic RAG
+# HR Policy Assistant — RAG with AI Security
 
-> **This is the `basic-rag` branch — stage 1 of 3.**
-> A plain, working RAG agent: ingestion, hybrid search, re-ranking, an
-> agent with memory, a CLI and a Streamlit UI, LangGraph Studio. No
-> guardrails, no evaluation, no deployment — those come next.
->
-> | Branch | Adds |
-> |---|---|
-> | **`basic-rag`** *(here)* | the RAG pipeline end to end |
-> | `security` | safety guardrails, scope filter, semantic cache, evaluation, red-team, LLM fallback |
-> | `deployment` | Docker, Cloud Run, Google OAuth |
+A chat assistant that answers HR-policy questions from real policy documents,
+with cited sources, safety guardrails and a Google login restricted to approved
+employees. The default stack needs **no Google Cloud billing account**.
 
-A RAG agent that answers HR-policy questions from real policy documents —
-retrieval, metadata plumbing, hybrid (vector + keyword) search, and Jina
-re-ranking for grounded, cited answers. The default setup is **free and needs
-no Google Cloud project**: Gemini through a free Google AI Studio key, with
-Jina embeddings + reranker (free key; local models also supported), Supabase
-(Postgres + pgvector) as the vector store and local document storage.
+## Features
+
+- **Grounded, cited answers** from hybrid search (pgvector + Postgres full-text,
+  merged with Reciprocal Rank Fusion) and cross-encoder reranking.
+- **Conversation memory**, so follow-up questions work.
+- **Layered security:** input and output guardrails, an HR-only scope filter,
+  a hardened system prompt and a red-team script.
+- **Model fallback** through LiteLLM: Gemini first, then Groq or OpenAI.
+- **Semantic cache** that answers repeated questions without a new agent run.
+- **Access control:** Google login with an email allow-list.
+- **Docker** support and a Streamlit Community Cloud deployment guide.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| LLM | Gemini 2.5 Flash (Google AI Studio key); Groq / OpenAI fallback |
+| Agent | LangChain `create_agent`, LangGraph memory |
+| Embeddings and reranker | Jina (local models optional) |
+| Vector store | Supabase (Postgres + pgvector) |
+| UI | Streamlit |
+| Tracing | LangSmith (optional) |
+
+## How it works
+
+```
+Google login + allow-list
+  -> input guardrail (question + last 6 user turns)
+  -> semantic cache ------------------------------> hit: return cached answer
+  -> agent (with conversation memory)
+       -> search_hr_policy tool
+            -> hybrid search, 12 candidates (HR categories only)
+            -> rerank to 5, drop weak matches (NOT_FOUND)
+       -> the LLM writes a cited answer
+  -> output guardrail
+  -> cache store
+```
+
+| Layer | Where | Purpose |
+|---|---|---|
+| Access control | `security/access.py` | Only listed, verified emails get in |
+| Safety guardrail | `security/guardrails.py` | Screens for prompt injection, jailbreaks, persona changes, unsafe or leaked content |
+| Scope filter | `agent/tools.py` | Restricts retrieval to HR categories and rejects weak matches |
+| Identity lock | `agent/prompts.py` | Resists "you are now X" persona hijacks |
+| Semantic cache | `agent/semantic_cache.py` | In memory, one per running process |
+
+If the guardrail itself errors, the input check **fails closed** (the question is
+refused) and the output check **fails open** (the answer is returned).
 
 ## Quick start
 
-```bash
-cp .env.example .env          # then put your GOOGLE_API_KEY in it
-pip install -r requirements.txt
+You need Python 3.11 and three keys: [Gemini](https://aistudio.google.com/apikey),
+[Jina](https://jina.ai) and a [Supabase](https://supabase.com) database URL.
+[QUICK_START.md](QUICK_START.md) walks through the Supabase setup.
 
-python ingest.py              # data/ -> storage/ -> Supabase (run once)
-python main.py                # CLI demo
-streamlit run app.py          # chat UI
+```bash
+python -m venv venv
+venv\Scripts\activate              # macOS / Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env               # then fill it in
+
+python ingest.py                   # data/ -> Supabase (run once)
+python main.py                     # command-line demo
+streamlit run app.py               # chat UI at http://localhost:8501
 ```
 
-`.env` needs `GOOGLE_API_KEY` (free: https://aistudio.google.com/apikey),
-`JINA_API_KEY` (free: https://jina.ai) for embeddings + reranking, and
-`SUPABASE_DB_URL` (free project: https://supabase.com — see QUICK_START.md).
-No Jina key? Set `EMBEDDING_PROVIDER=local` and `RERANKER_PROVIDER=local`.
-To use another model set `LLM_PROVIDER` to `openai`, `groq` or `ollama` — see `.env.example`.
-`LANGSMITH_API_KEY` + `LANGSMITH_TRACING=true` are optional.
+The web app stays closed until you choose how to run it:
+
+- **Local development, no login:** set `ALLOW_OPEN_MODE=true` in `.env`.
+- **Google login:** follow [DEPLOYMENT.md](DEPLOYMENT.md), step 2.
+
+## Configuration
+
+Settings live in `.env`. See [.env.example](.env.example) for the full list.
+
+| Setting | Purpose |
+|---|---|
+| `GOOGLE_API_KEY` | Gemini (required) |
+| `JINA_API_KEY` | Embeddings and reranker (required with the default providers) |
+| `SUPABASE_DB_URL` | Database, use the "Session pooler" string (required) |
+| `ALLOWED_EMPLOYEE_EMAILS` | Comma-separated emails allowed to log in |
+| `ALLOW_OPEN_MODE` | `true` runs without login, for local development only |
+| `LLM_PROVIDER` | `gemini` (default), `openai`, `groq`, `ollama` or `litellm` |
+| `FALLBACK_MODELS` | Fallback chain for `litellm`, with `GROQ_API_KEY` / `OPENAI_API_KEY` |
+| `GUARDRAIL_PROVIDER` | `llm` (default), `promptguard+llm` or `none` |
+| `EMBEDDING_PROVIDER`, `RERANKER_PROVIDER` | `local` runs on your CPU with no Jina key (needs `fastembed`) |
+| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | Optional tracing. It sends questions and answers to LangSmith. |
+
+The login settings (`client_id`, `client_secret`, `cookie_secret`,
+`redirect_uri`) go in `.streamlit/secrets.toml`, not in `.env`. Both files are
+git-ignored. In TOML, every text value needs quotes.
+
+## Data ingestion
+
+Ingestion is a separate step that you run with `python ingest.py`. The web app
+does not re-read the files when answering; it searches the Supabase tables.
+
+### Source files
+
+- `data/*.txt` — the HR policies. Each has a `Policy Category:` line.
+- `data/noise/` — unrelated business files (PDF, DOCX, PPTX, TXT) used to test
+  that the scope filter keeps them out of answers.
+
+### Pipeline
+
+```
+data/*.txt     --copy-->  storage/raw/hr-policies/ --------------> chunk -> embed -> chunks_hr_policies
+                                     |                                               (used by the app)
+                                     | parse to JSON
+data/noise/*   --copy-->  storage/raw/other-data/  --+
+                                                     v
+                                          storage/processed/ ----> chunk -> embed -> chunks_hr_policies_noisy_demo
+                                                                                     (demo and red-team)
+```
+
+| Step | What happens | Code (`hr_assistant/`) |
+|---|---|---|
+| 1. Copy | Files are copied from `data/` to `storage/raw/` | `ingestion/ingest.py` |
+| 2. Parse | For the mixed table, raw files are converted to JSON holding the text, source and category (PDF with `pypdf`, DOCX with `python-docx`, PPTX with `python-pptx`) | `ingestion/processor.py` |
+| 3. Load | Each file becomes a document with `source` and `policy_category` metadata | `ingestion/document_loader.py` |
+| 4. Chunk | Text is split into pieces of up to 500 characters with 60 overlapping | `ingestion/splitter.py` |
+| 5. Embed | Chunks are sent to the embedding model in batches of 64 | `retrieval/embeddings.py` |
+| 6. Store | Rows are written to Supabase, with an ID derived from the chunk so re-runs don't duplicate it | `retrieval/vector_store.py` |
+
+### What is stored
+
+Each table has these columns (`retrieval/pg_schema.py`):
+
+| Column | Contents |
+|---|---|
+| `id` | Chunk ID |
+| `content` | Chunk text |
+| `metadata` | JSON with the source file and category |
+| `embedding` | Vector for meaning search (HNSW index) |
+| `fts` | Keyword index, generated by Postgres from `content` (GIN index) |
+
+Row Level Security is enabled with no policies, so Supabase's public API key
+cannot read the rows. The app connects directly to Postgres.
+
+### Re-running
+
+| Command | Effect |
+|---|---|
+| `python ingest.py` | Builds only the tables that are missing or empty |
+| `python ingest.py --force` | Re-parses the files and rebuilds both tables |
+| `python ingest.py --hr-only` / `--noisy-only` | Limits the run to one table |
+| `python ingest.py --no-upload` | Skips the copy step |
+
+Use `--force` after adding or editing a document, or after changing the chunk
+size or embedding model. A file removed from `data/` is not removed from
+`storage/`; delete its copies there as well before rebuilding.
+
+**Limitation:** the app's table reads only `.txt` files, so an HR policy in PDF,
+DOCX or PPTX is not searchable yet.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `python ingest.py` | Load documents into Supabase (`--force`, `--hr-only`, `--noisy-only`) |
+| `python main.py` | Command-line demo |
+| `streamlit run app.py` | Chat UI |
+| `python demo_reliability.py` | Walkthrough of guardrails, scope filter, cache and memory |
+| `python redteam_test.py` | 7 attacks against a plain and a guarded agent; results in `results/` |
+| `python evaluate.py` | LangSmith quality scores (needs `langchain-openai`, `openevals`, `GROQ_API_KEY`) |
+| `python -m pytest tests` | Offline tests, no keys or network (`pip install -r requirements-dev.txt`) |
+| `langgraph dev` | LangGraph Studio |
+
+## Docker
+
+```bash
+docker compose up -d --build         # http://localhost:8501
+docker compose run --rm ingest       # only if the Supabase tables are missing
+```
+
+After editing `.env`, run `docker compose up -d` again. `restart` does not
+re-read it.
+
+## Deployment
+
+The target host is Streamlit Community Cloud. Steps, secrets and
+troubleshooting are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Project layout
 
@@ -45,76 +196,40 @@ hr_assistant/
 ├── ingestion/   document_loader, processor, splitter, ingest
 ├── retrieval/   db, pg_schema, vector_store, embeddings, reranker
 ├── agent/       builder, tools, prompts, llm, thread_memory, semantic_cache
-├── security/    guardrails
+├── security/    guardrails, access
 └── evaluation/  runner, dataset
 tests/           offline tests
 ```
 
-Read in this order: `config.py`, `ingestion/`, `retrieval/`, `agent/`, `security/`, then
-`pipeline.py`. The entry scripts (`ingest.py`, `main.py`, `app.py`) are at the repo root.
+Read in this order: `config.py`, `ingestion/`, `retrieval/`, `agent/`,
+`security/`, then `pipeline.py`.
 
-## The scripts
+**Design:** providers for the LLM, embeddings, reranker and guardrail are kept in
+registries, and `interfaces.py` defines the contracts, so tests can pass in fakes.
 
-| Command | What it does |
-|---|---|
-| `python ingest.py` | Ingest the corpus: `data/` → `storage/raw` → `storage/processed` (pdf/docx/pptx parsed once) → Supabase. Builds **both** collections. `--force` to rebuild, `--hr-only` / `--noisy-only` to limit scope. |
-| `python main.py` | CLI demo — a few questions through the agent. Bootstraps ingestion on first run if needed. |
-| `streamlit run app.py` | The chat UI. One conversation thread per browser session. |
-| `python -m hr_assistant.tracing` | Check that LangSmith tracing is wired up. |
-| `langgraph dev` | Open LangGraph Studio on the agent graph. |
+## Known limits
 
-## How it works
+- The answer cache is shared by all users of the running app.
+- Chat memory and the cache are lost when the app restarts.
+- Free-tier limits of Gemini, Jina and Supabase apply to all users together.
+- The guardrail is an LLM classifier and can be wrong. The red-team set is small
+  and does not prove the app is secure.
 
-```
-question
-  -> agent (LangChain create_agent + InMemorySaver memory)
-       -> search_hr_policy tool
-            -> Supabase hybrid retrieve (wide: RERANK_CANDIDATE_K)
-            -> cross-encoder reranker (narrow: TOP_K_RESULTS)  ->  cited chunks
-  -> the LLM writes the answer from those chunks  ->  answer + citation
-```
+## Future enhancements
 
-Ingestion is a **separate** step — `hr_assistant/ingestion/ingest.py` is the only
-writer to Supabase. Everything else connects to what it built.
+These are planned and **not implemented yet**.
 
-## Security layers (Phase 2 — branch `phase-2-security`)
+- **All file types for HR policies:** make PDF, DOCX and PPTX policies in
+  `data/` searchable by the app, not only `.txt`.
+- **Tables in PDFs:** extract them with their column headings (for example with
+  `pdfplumber`) and keep each table together when chunking.
+- **Images, charts and scanned pages:** have a vision model such as Gemini
+  transcribe them to text at ingestion, then index that text like any other chunk.
+- **Safety check on extracted text:** screen it before storing, because text
+  inside an image could carry a prompt injection.
+- **Measure the improvement:** add table and image questions to the evaluation set.
 
-`ask()` in `hr_assistant/pipeline.py` now runs every question through:
+## Older documentation
 
-```
-input guardrail (question + last 6 user turns) -> semantic cache -> agent
-  -> output guardrail -> cache store
-```
-
-| Layer | Where | What it stops |
-|---|---|---|
-| Safety guardrail | `guardrails.py` | prompt injection, jailbreaks, persona changes, unsafe / leaked content |
-| Scope guardrail | `tools.py` | non-HR documents can't be retrieved; weak matches return NOT_FOUND |
-| Identity lock | `prompts.py` | "you are now X" style persona hijacks |
-| Semantic cache | `semantic_cache.py` | repeat questions skip the LLM (in memory, per process) |
-| LLM fallback | `llm.py` | `LLM_PROVIDER=litellm`: Gemini, then Groq / OpenAI on failure |
-
-Test it: `python demo_reliability.py` (walkthrough), `python redteam_test.py`
-(7 attacks, plain vs guarded), `python evaluate.py` (LangSmith quality scores).
-
-## Design (SOLID)
-
-- **One job per module:** `db.py` (connection), `pg_schema.py` (tables), `vector_store.py` (search and upsert).
-- **Extend without editing the dispatch:** `LLM_PROVIDERS`, `EMBEDDING_PROVIDERS`, `RERANKERS` and
-  `GUARDRAIL_PROVIDERS` are registries. A new provider also needs its default model / key check in `config.py`.
-- **Depend on contracts:** `interfaces.py`. The search tools, vector store, cache and `ask()` accept
-  their collaborators as optional arguments, so tests pass in fakes.
-
-Offline tests (no keys, no network): `pip install pytest`, then `python -m pytest tests`.
-
-## Deployment
-
-Google login with an employee allow-list, Docker for local runs, Streamlit
-Community Cloud for hosting: see [DEPLOYMENT.md](DEPLOYMENT.md). For local use
-without login, set `ALLOW_OPEN_MODE=true` in `.env`.
-
-## Documentation
-
-Read `docs/` in order — [01 Overview](docs/01-overview.md)–[08 The Agent](docs/08-the-agent.md)
-for this stage. The `docs/` and `commands/` pages still describe the original Google Cloud +
-Jina setup; the code now follows `.env.example`.
+The `docs/` and `commands/` pages describe the original Google Cloud version of
+this project. Where they differ, follow this README and `.env.example`.
