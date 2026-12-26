@@ -164,10 +164,15 @@ cannot read the rows. The app connects directly to Postgres.
 | `python ingest.py --force` | Re-parses the files and rebuilds both tables |
 | `python ingest.py --hr-only` / `--noisy-only` | Limits the run to one table |
 | `python ingest.py --no-upload` | Skips the copy step |
+| `python ingest.py --check` | Lists files in `storage/` with no source in `data/`; changes nothing |
 
 Use `--force` after adding or editing a document, or after changing the chunk
-size or embedding model. A file removed from `data/` is not removed from
-`storage/`; delete its copies there as well before rebuilding.
+size or embedding model.
+
+Renaming or removing a file in `data/` leaves its old copy in `storage/raw/`
+and its old JSON in `storage/processed/`. Before rebuilding, run
+`python ingest.py --check`, review the list, and delete the files you no longer
+want from **both** folders.
 
 **Limitation:** the app's table reads only `.txt` files, so an HR policy in PDF,
 DOCX or PPTX is not searchable yet.
