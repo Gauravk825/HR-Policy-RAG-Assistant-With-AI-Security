@@ -79,6 +79,6 @@ built from your own machine with `python ingest.py`.
 
 ## Known limits
 
-- The answer cache is shared by all users of the running app.
+- Each user has a separate answer cache, used only for the first question of a conversation.
 - Chat memory and the cache are lost when the app restarts.
 - Free-tier limits of Gemini, Jina and Supabase apply to all users together.

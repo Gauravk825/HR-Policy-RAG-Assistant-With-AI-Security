@@ -174,7 +174,7 @@ PROMPT_GUARD_THRESHOLD = float(os.getenv("PROMPT_GUARD_THRESHOLD", "0.5"))
 # Input fails closed (an unscreened prompt never reaches the model); output
 # fails open (don't throw away an answer the model already produced).
 GUARDRAIL_FAIL_OPEN_INPUT = os.getenv("GUARDRAIL_FAIL_OPEN_INPUT", "false").strip().lower() == "true"
-GUARDRAIL_FAIL_OPEN_OUTPUT = os.getenv("GUARDRAIL_FAIL_OPEN_OUTPUT", "true").strip().lower() == "true"
+GUARDRAIL_FAIL_OPEN_OUTPUT = os.getenv("GUARDRAIL_FAIL_OPEN_OUTPUT", "false").strip().lower() == "true"
 
 # The input check also sees this many recent USER turns (0 = off), so a
 # multi-turn attack that looks harmless message by message is caught.

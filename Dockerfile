@@ -9,6 +9,7 @@ RUN pip install -r requirements.txt
 
 COPY hr_assistant/ ./hr_assistant/
 COPY data/ ./data/
+COPY .streamlit/config.toml ./.streamlit/config.toml
 COPY app.py ingest.py main.py evaluate.py demo_reliability.py redteam_test.py ./
 
 # Run as an ordinary user, not root. It only needs to write storage/ and results/.

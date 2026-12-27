@@ -1,0 +1,3 @@
+# Never show tracebacks or internal details in the browser.
+[client]
+showErrorDetails = "none"

@@ -55,7 +55,7 @@ def main():
     section("4. Repeat question 1 — should hit the semantic cache")
     q4 = "How many days of paid annual leave am I entitled to per year?"
     print("Q:", q4)
-    print("A:", ask(agent, cache, q4, thread_id=thread_id))
+    print("A:", ask(agent, cache, q4, thread_id=f"{thread_id}-new"))
 
     section("5. Follow-up question — only resolves correctly with session memory")
     q5 = "And what happens to that leave if I'm serving my notice period?"

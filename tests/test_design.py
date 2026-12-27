@@ -89,6 +89,21 @@ def test_good_answer_is_cached():
     assert cache.stored == [("q", "18 days")]
 
 
+class AgentWithHistory(FakeAgent):
+    def get_state(self, config):
+        return type("State", (), {"values": {"messages": ["earlier turn"]}})()
+
+
+def test_follow_up_neither_reads_nor_writes_the_cache():
+    agent, cache = AgentWithHistory(), FakeCache(hit="someone else's answer")
+    assert _run(agent, cache) == "18 days"
+    assert agent.calls == 1 and cache.stored == []
+
+
+def test_output_check_fails_closed_by_default():
+    assert os.getenv("GUARDRAIL_FAIL_OPEN_OUTPUT") or config.GUARDRAIL_FAIL_OPEN_OUTPUT is False
+
+
 def _search(score):
     store = FakeStore([Document(page_content="leave text", metadata={"source": "leave_policy.txt"})])
     fake_rerank = lambda query, candidates, top_n: [(c, score) for c in candidates]
@@ -139,7 +154,7 @@ def test_first_block_skips_later_screeners():
     assert later == []
 
 
-def test_guardrail_error_fails_closed_on_input_and_open_on_output():
+def test_guardrail_error_follows_the_fail_open_settings():
     def boom(text, direction):
         raise RuntimeError("down")
 

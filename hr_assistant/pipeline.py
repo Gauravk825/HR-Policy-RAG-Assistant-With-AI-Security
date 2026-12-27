@@ -124,7 +124,9 @@ def ask(
 ) -> str:
     """Full secure flow: input safety guardrail (current turn + recent user
     history) -> semantic cache -> agent -> output safety guardrail -> cache
-    store. Each layer logs a pass/block line.
+    store. Each layer logs a pass/block line. The cache is used only for the
+    first question of a thread. Callers serving several users must pass each
+    user their own cache.
 
     Same thread_id across calls means the agent remembers prior turns via
     the checkpointer — pass a different thread_id to start a fresh
@@ -139,7 +141,10 @@ def ask(
         # blocked prompt out of the model's context entirely.
         return INPUT_BLOCKED_MESSAGE
 
-    cached_answer = cache.lookup(question)
+    # Only an opening question is safe to cache: later answers depend on what
+    # was said earlier in this conversation.
+    cacheable = not thread_memory.has_history(agent, thread_id)
+    cached_answer = cache.lookup(question) if cacheable else None
     if cached_answer is not None:
         thread_memory.record_turn(agent, thread_id, question, cached_answer)
         return cached_answer
@@ -153,5 +158,6 @@ def ask(
         thread_memory.overwrite_answer(agent, thread_id, message, OUTPUT_BLOCKED_MESSAGE)
         return OUTPUT_BLOCKED_MESSAGE
 
-    cache.store(question, answer)
+    if cacheable:
+        cache.store(question, answer)
     return answer

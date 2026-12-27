@@ -25,7 +25,7 @@ The [Future enhancements](#future-enhancements) section lists what is planned ne
 - **Layered security:** input and output guardrails, an HR-only scope filter,
   a hardened system prompt and a red-team script.
 - **Model fallback** through LiteLLM: Gemini first, then Groq or OpenAI.
-- **Semantic cache** that answers repeated questions without a new agent run.
+- **Semantic cache**, per user, that answers a repeated opening question without a new agent run.
 - **Access control:** Google login with an email allow-list.
 - **Docker** support and a Streamlit Community Cloud deployment guide.
 
@@ -61,10 +61,13 @@ Google login + allow-list
 | Safety guardrail | `security/guardrails.py` | Screens for prompt injection, jailbreaks, persona changes, unsafe or leaked content |
 | Scope filter | `agent/tools.py` | Restricts retrieval to HR categories and rejects weak matches |
 | Identity lock | `agent/prompts.py` | Resists "you are now X" persona hijacks |
-| Semantic cache | `agent/semantic_cache.py` | In memory, one per running process |
+| Semantic cache | `agent/semantic_cache.py` | In memory, one per user, first question of a conversation only |
 
 If the guardrail itself errors, the input check **fails closed** (the question is
-refused) and the output check **fails open** (the answer is returned).
+refused) and the output check **fails closed** (the answer is withheld).
+
+The browser never shows error details, and the app stops if `secrets.toml`
+exists but cannot be read.
 
 ## Quick start
 
@@ -227,7 +230,7 @@ registries, and `interfaces.py` defines the contracts, so tests can pass in fake
 
 ## Known limits
 
-- The answer cache is shared by all users of the running app.
+- Each user has a separate answer cache, used only for the first question of a conversation.
 - Chat memory and the cache are lost when the app restarts.
 - Free-tier limits of Gemini, Jina and Supabase apply to all users together.
 - The guardrail is an LLM classifier and can be wrong. The red-team set is small

@@ -28,6 +28,18 @@ def thread_config(thread_id: str) -> dict:
     return {"configurable": {"thread_id": thread_id}}
 
 
+def has_history(agent, thread_id: str) -> bool:
+    """True once the thread holds any message. A later turn can depend on the
+    conversation ("what about that leave?"), so its answer must not be reused.
+    Assumes True if memory can't be read, which skips the cache."""
+    try:
+        state = agent.get_state(thread_config(thread_id))
+    except Exception:
+        logger.debug("Could not read conversation history", exc_info=True)
+        return True
+    return bool((getattr(state, "values", None) or {}).get("messages"))
+
+
 def invoke_agent(agent, question: str, thread_id: str):
     """Run one turn and return the final message object.
 

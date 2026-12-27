@@ -6,6 +6,7 @@ security/access.py). Without them the app only runs if ALLOW_OPEN_MODE=true.
 Run with:  streamlit run app.py
 """
 
+import logging
 import os
 import uuid
 
@@ -21,11 +22,16 @@ def _export_secrets() -> None:
             if isinstance(value, str):
                 os.environ.setdefault(key, value)
     except FileNotFoundError:
-        pass  # no secrets.toml — local run using .env
+        # Streamlit raises this for a missing file AND for one it can't parse.
+        # Only a missing file is fine: a broken one must not look like "no login".
+        if any(os.path.exists(path) for path in st.get_option("secrets.files")):
+            st.error("The secrets file can't be read, so the app is closed. Check its TOML syntax.")
+            st.stop()
 
 
 _export_secrets()
 
+from hr_assistant.agent.semantic_cache import SemanticCache
 from hr_assistant.logging_config import configure_logging
 from hr_assistant.pipeline import (
     INPUT_BLOCKED_MESSAGE,
@@ -89,10 +95,17 @@ st.sidebar.caption(f"🛡️ Safety guardrail: {config.GUARDRAIL_PROVIDER}")
 
 @st.cache_resource(show_spinner="Setting up the assistant (only happens once)...")
 def get_agent():
-    return build_hr_assistant()  # (agent, cache) — the guarded, cached, clean-collection stack
+    agent, _shared_cache = build_hr_assistant()  # the guarded, clean-collection stack
+    return agent
 
 
-agent, cache = get_agent()
+@st.cache_resource(max_entries=200, show_spinner=False)
+def get_cache(owner: str) -> SemanticCache:
+    """One answer cache per user, so nobody is served another person's answer."""
+    return SemanticCache()
+
+
+agent = get_agent()
 
 if "thread_id" not in st.session_state:
     # One thread_id per browser session — keeps this conversation's memory
@@ -102,6 +115,11 @@ if "thread_id" not in st.session_state:
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+# The logged-in email, or this browser session when running without login.
+if "cache_owner" not in st.session_state:
+    st.session_state.cache_owner = st.session_state.thread_id
+owner = (st.user.get("is_logged_in") and st.user.get("email")) or st.session_state.cache_owner
 
 if st.sidebar.button("New conversation"):
     st.session_state.thread_id = str(uuid.uuid4())
@@ -120,7 +138,13 @@ if question:
 
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
-            answer = ask(agent, cache, question, thread_id=st.session_state.thread_id)
+            try:
+                answer = ask(agent, get_cache(owner), question, thread_id=st.session_state.thread_id)
+            except Exception:
+                # Details go to the server log only, never to the browser.
+                logging.getLogger(__name__).exception("Could not answer a question")
+                st.error("Something went wrong. Please try again, or start a new conversation.")
+                st.stop()
         if answer in (INPUT_BLOCKED_MESSAGE, OUTPUT_BLOCKED_MESSAGE):
             st.warning(answer)
         else:

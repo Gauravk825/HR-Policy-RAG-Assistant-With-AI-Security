@@ -27,9 +27,8 @@ must never crash the request:
 
   - INPUT check errors  -> fail CLOSED (refuse). An unscreened prompt must
     never reach the model. Override: GUARDRAIL_FAIL_OPEN_INPUT=true.
-  - OUTPUT check errors -> fail OPEN (return the answer, log it). A transient
-    screening error shouldn't throw away a valid answer the model already
-    produced. Override: GUARDRAIL_FAIL_OPEN_OUTPUT=false.
+  - OUTPUT check errors -> fail CLOSED (withhold the answer). An unscreened
+    answer must never reach the user. Override: GUARDRAIL_FAIL_OPEN_OUTPUT=true.
 
 The error is logged either way.
 """
@@ -141,7 +140,7 @@ def _check_with_prompt_guard(text: str) -> tuple[bool, str]:
 
 def _on_provider_error(direction: str, exc: Exception) -> tuple[bool, str]:
     """The guardrail call raised. Decide allow/deny by direction (see the
-    module docstring): input fails closed, output fails open, both overridable."""
+    module docstring): both fail closed, both overridable."""
     logger.exception("Guardrail error on %s check", direction)
     fail_open = (
         config.GUARDRAIL_FAIL_OPEN_INPUT if direction == "input" else config.GUARDRAIL_FAIL_OPEN_OUTPUT
