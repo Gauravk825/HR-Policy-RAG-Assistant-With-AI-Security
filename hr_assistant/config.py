@@ -171,8 +171,8 @@ PROMPT_GUARD_MODEL = os.getenv("PROMPT_GUARD_MODEL", "meta-llama/Llama-Prompt-Gu
 PROMPT_GUARD_THRESHOLD = float(os.getenv("PROMPT_GUARD_THRESHOLD", "0.5"))
 
 # What to do when the guardrail call ITSELF errors (not a content block).
-# Input fails closed (an unscreened prompt never reaches the model); output
-# fails open (don't throw away an answer the model already produced).
+# Both fail closed: an unscreened prompt never reaches the model, and an
+# unscreened answer never reaches the user.
 GUARDRAIL_FAIL_OPEN_INPUT = os.getenv("GUARDRAIL_FAIL_OPEN_INPUT", "false").strip().lower() == "true"
 GUARDRAIL_FAIL_OPEN_OUTPUT = os.getenv("GUARDRAIL_FAIL_OPEN_OUTPUT", "false").strip().lower() == "true"
 
